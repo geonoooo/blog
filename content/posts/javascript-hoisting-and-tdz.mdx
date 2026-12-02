@@ -1,25 +1,41 @@
 ---
-title: "let과 const도 호이스팅될까? TDZ는 왜 있을까?"
+title: "let과 const도 호이스팅될까?"
 summary: "호이스팅이 무엇이고 let, const도 호이스팅되는지, TDZ가 무엇인지 정리합니다. typeof와 TDZ, TDZ가 있는 이유, const 객체 변경, var를 쓰지 않는 이유, Cannot access before initialization 에러까지 코드로 확인합니다."
-date: 2026-10-16
+date: 2026-12-02
 category: "javascript"
 tags: ["javascript", "interview", "hoisting", "tdz"]
 cover: "layers"
-draft: true
+draft: false
 ---
-
-면접에서 말로 설명하지 못했던 자바스크립트 개념을 주제별로 다시 정리하고 있습니다. 이 글은 호이스팅과 TDZ에 대한 첫 질문과 답, 이어질 수 있는 꼬리질문과 답을 적었습니다.
-
-정리하게 된 이유는 [이벤트 루프 글](/posts/javascript-event-loop)에 적었습니다.
 
 > [!NOTE] 기준
 > 언어 동작은 ECMAScript 표준, 브라우저 동작은 HTML 표준 기준입니다. 출력 순서를 적은 예제는 Node 24와 Chromium 155에서 실행해 확인했습니다. 따로 적지 않으면 ES 모듈(strict mode)에서 실행한다고 가정합니다.
 
-## Q. 호이스팅이 무엇인가요?
+## Q. 호이스팅이란?
 
-**답변**
+> 코드를 실행하기 전에 선언을 먼저 처리해서, 선언이 스코프 맨 위로 올라간 것처럼 보이는 현상입니다.
+> 코드가 실제로 옮겨지지는 않습니다. 엔진은 스코프에 들어가면 문장을 실행하기 전에 그 스코프의 선언을 Environment Record(이름과 값을 적는 표)에 먼저 만듭니다. 이름을 읽을 때는 이 표에서 찾으므로 선언문보다 위에서 읽어도 이미 등록된 이름이 찾아집니다.
 
-코드를 실행하기 전에 선언을 먼저 처리해서, 선언이 스코프 맨 위로 올라간 것처럼 보이는 현상입니다. 코드가 실제로 옮겨지지는 않습니다. 실행 컨텍스트가 만들어질 때 스코프 안의 선언을 전부 Environment Record에 등록하기 때문입니다.
+엔진은 스코프 하나를 두 단계로 처리합니다. 먼저 선언된 이름을 Environment Record에 모두 만들고, 그다음 문장을 위에서부터 실행합니다. 변수를 읽을 때는 지금 스코프의 Environment Record에서 이름을 찾고, 없으면 바깥 스코프로 올라갑니다.
+
+```js
+function f() {
+  console.log(v); // undefined
+  console.log(l); // ReferenceError: Cannot access 'l' before initialization
+  var v = 1;
+  let l = 2;
+}
+f();
+```
+
+```yaml
+f() 호출: 실행 컨텍스트 생성, 콜 스택에 올라감
+생성 단계: Environment Record에 v(undefined), l(초기화 안 됨) 등록
+console.log(v): 레코드에서 v를 찾음 → undefined
+console.log(l): 레코드에서 l을 찾음 → 초기화 전 → ReferenceError
+```
+
+두 줄 모두 선언문보다 위에서 읽었지만 엔진은 `v`와 `l`을 이미 알고 있습니다. 블록 `{ }`에 들어갈 때는 새 실행 컨텍스트 없이 Environment Record만 새로 만들고 그 블록의 `let`, `const`, `class`를 등록합니다.
 
 모든 선언이 등록되지만 **초기화 시점**이 다릅니다.
 
@@ -75,7 +91,61 @@ read(); // 1
 
 `read` 함수 본문은 선언보다 위에 있지만, 호출 시점에 `value`가 초기화돼 있으면 문제없습니다.
 
-### 꼬리 1. `typeof`로 확인하면 안전하지 않나요?
+### 꼬리 1. `const a = 1`은 `null`이나 `undefined`였다가 1이 되나요?
+
+아닙니다. 선언문 줄에서 1이 바로 들어갑니다.
+
+변수 하나는 등록, 초기화, 할당을 거칩니다. 초기화는 처음 값을 넣어 접근할 수 있게 만드는 것이고, 할당은 이미 초기화된 변수에 값을 다시 넣는 것입니다. `var`와 `const`는 이 단계가 일어나는 시점이 다릅니다.
+
+| 선언          | 등록        | 초기화                    | 선언문 줄에서 하는 일 |
+| ------------- | ----------- | ------------------------- | --------------------- |
+| `var c = 1`   | 스코프 진입 | 스코프 진입 (`undefined`) | 할당                  |
+| `const a = 1` | 스코프 진입 | 선언문 줄                 | 초기화                |
+
+`const a = 1` 줄에서는 오른쪽 `1`을 먼저 계산하고, 그 값으로 `a`를 초기화합니다. 초기화 전의 `a`에는 `null`도 `undefined`도 들어 있지 않고, "초기화 안 됨" 상태만 있습니다. 따로 할당하는 단계가 없으므로 `const`는 초기값을 빼면 `SyntaxError: Missing initializer in const declaration`입니다. 초기값이 없는 `let b;`는 그 줄에서 `undefined`로 초기화됩니다.
+
+"선언문 줄"은 실행이 그 문장에 도착해 실행하는 순간입니다. 선언문이 코드에 있어도 실행되지 않으면 초기화되지 않습니다.
+
+```js
+function g() {
+  return a; // ReferenceError: Cannot access 'a' before initialization
+  const a = 1; // return 뒤라 실행되지 않음
+}
+g();
+```
+
+`a`는 등록돼 있으므로 에러가 `a is not defined`가 아니라 `before initialization`입니다. 하지만 `const a = 1;`은 한 번도 실행되지 않아 초기화가 일어나지 않습니다.
+
+`var c = 1` 줄이 하는 일은 `c = 1` 할당과 같습니다. 등록과 초기화는 스코프에 들어갈 때 끝났습니다.
+
+오른쪽을 먼저 계산하므로 같은 모양의 코드도 결과가 갈립니다.
+
+```js
+const a = a + 1; // ReferenceError: Cannot access 'a' before initialization
+var c = c + 1; // NaN
+```
+
+`const`는 오른쪽에서 `a`를 읽는 시점이 초기화 전이고, `var`는 `undefined + 1`을 계산합니다.
+
+V8은 "초기화 안 됨"을 `the_hole`이라는 내부 값으로 표시합니다. JS 코드로는 꺼낼 수 없는 값입니다. Node 24에서 `--print-bytecode`로 출력하면 이렇습니다.
+
+```js
+function f() {
+  const read = () => a;
+  const a = 1;
+  return read();
+}
+```
+
+```yaml
+f 진입: LdaTheHole → StaCurrentContextSlot [2] (a 자리에 the_hole 저장)
+const a = 1: LdaSmi [1] → StaCurrentContextSlot [2] (a 자리에 1 저장)
+read에서 a 읽기: LdaImmutableCurrentContextSlot [2] → ThrowReferenceErrorIfHole
+```
+
+`a` 자리에 값을 넣는 명령은 `the_hole`과 `1`, 두 번뿐입니다. 읽을 때마다 `the_hole`인지 검사하고, 맞으면 `ReferenceError`를 던집니다. 스펙에는 "초기화 안 됨 상태"라고만 적혀 있고, `the_hole`은 V8의 구현 방식입니다.
+
+### 꼬리 2. `typeof`로 확인하면 안전하지 않나요?
 
 선언되지 않은 변수에는 안전하고 TDZ 변수에는 아닙니다.
 
@@ -86,7 +156,7 @@ typeof later; // ReferenceError: Cannot access 'later' before initialization
 const later = 1;
 ```
 
-### 꼬리 2. TDZ는 왜 있나요?
+### 꼬리 3. TDZ는 왜 있나요?
 
 `const`가 가장 큰 이유입니다. `const`가 `var`처럼 `undefined`로 먼저 초기화된다면, 선언 전에는 `undefined`, 선언 후에는 실제 값으로 상수가 두 값을 갖게 됩니다. 그리고 선언 전에 변수를 쓰는 코드는 대부분 버그입니다. `undefined`로 조용히 진행하는 대신 즉시 에러를 내서 버그가 드러나게 합니다.
 
@@ -97,7 +167,7 @@ function createRange(start = end, end = 10) {}
 createRange(); // ReferenceError: Cannot access 'end' before initialization
 ```
 
-### 꼬리 3. `const`로 선언한 객체는 바꿀 수 없나요?
+### 꼬리 4. `const`로 선언한 객체는 바꿀 수 없나요?
 
 바뀝니다. `const`가 막는 건 바인딩의 재할당이지 값의 변경이 아닙니다.
 
@@ -109,7 +179,7 @@ config = {}; // TypeError: Assignment to constant variable.
 
 값까지 막으려면 `Object.freeze`를 쓰는데, 얕게만 얼립니다. 중첩 객체는 그대로 바뀝니다. TypeScript의 `readonly`, `as const`는 컴파일 타임 검사일 뿐 런타임에는 아무것도 막지 않습니다.
 
-### 꼬리 4. `var`를 쓰지 않는 이유는 무엇인가요?
+### 꼬리 5. `var`를 쓰지 않는 이유는 무엇인가요?
 
 1. 함수 스코프라 블록 안 변수가 블록 밖으로 보입니다.
 2. 같은 스코프에서 다시 선언해도 에러가 없어서 덮어쓴 걸 모릅니다.
@@ -118,9 +188,9 @@ config = {}; // TypeError: Assignment to constant variable.
 
 실무 기본값은 `const`이고, 재할당이 필요할 때만 `let`을 씁니다. 읽는 사람이 `const`를 보면 이 이름이 끝까지 같은 값을 가리킨다고 믿고 넘어갈 수 있습니다. ESLint의 `no-var`, `prefer-const`로 강제합니다.
 
-### 꼬리 5. `Cannot access 'X' before initialization` 에러를 실무에서 본 적이 있나요?
+### 꼬리 6. `Cannot access 'X' before initialization` 에러를 실무에서 본 적이 있나요?
 
-순환 import에서 자주 납니다. 모듈 A와 B가 서로를 import하면 한쪽이 먼저 평가되는데, 그때 상대 모듈의 `const` export는 아직 TDZ입니다. 배럴 파일(`index.ts`)로 re-export를 모아두면 의도하지 않은 순환이 생기기 쉽습니다. [ES Module과 CommonJS 글](/posts/javascript-esm-vs-commonjs)의 꼬리 3에서 코드로 봅니다.
+순환 import에서 자주 납니다. 모듈 A와 B가 서로를 import하면 한쪽이 먼저 평가되는데, 그때 상대 모듈의 `const` export는 아직 TDZ입니다. 배럴 파일(`index.ts`)로 re-export를 모아두면 의도하지 않은 순환이 생기기 쉽습니다.
 
 ## 30초 답변
 
