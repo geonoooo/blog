@@ -1,6 +1,6 @@
 ---
 title: "let과 const도 호이스팅될까?"
-summary: "호이스팅이 무엇이고 let, const도 호이스팅되는지, TDZ가 무엇인지 정리합니다. typeof와 TDZ, TDZ가 있는 이유, const 객체 변경, var를 쓰지 않는 이유, Cannot access before initialization 에러까지 코드로 확인합니다."
+summary: "호이스팅이 일어나는 이유, let과 const도 호이스팅되는지, TDZ, const a = 1에서 값이 들어가는 시점, typeof와 TDZ, TDZ가 있는 이유, const 객체 변경, var를 안 쓰는 이유, Cannot access before initialization 에러."
 date: 2026-12-02
 category: "javascript"
 tags: ["javascript", "interview", "hoisting", "tdz"]
@@ -14,9 +14,9 @@ draft: false
 ## Q. 호이스팅이란?
 
 > 코드를 실행하기 전에 선언을 먼저 처리해서, 선언이 스코프 맨 위로 올라간 것처럼 보이는 현상입니다.
-> 코드가 실제로 옮겨지지는 않습니다. 엔진은 스코프에 들어가면 문장을 실행하기 전에 그 스코프의 선언을 Environment Record(이름과 값을 적는 표)에 먼저 만듭니다. 이름을 읽을 때는 이 표에서 찾으므로 선언문보다 위에서 읽어도 이미 등록된 이름이 찾아집니다.
+> 코드가 실제로 옮겨지지는 않습니다. 엔진은 스코프에 들어가면 문장을 실행하기 전에 그 스코프의 선언을 Environment Record(이름과 값을 적는 표)에 먼저 만듭니다. 이름을 읽을 때는 이 표에서 찾으니까, 선언문보다 위에서 읽어도 이름이 이미 있습니다.
 
-엔진은 스코프 하나를 두 단계로 처리합니다. 먼저 선언된 이름을 Environment Record에 모두 만들고, 그다음 문장을 위에서부터 실행합니다. 변수를 읽을 때는 지금 스코프의 Environment Record에서 이름을 찾고, 없으면 바깥 스코프로 올라갑니다.
+엔진은 스코프에 들어가면 선언한 이름부터 Environment Record에 다 만들어 두고, 그다음에 문장을 위에서부터 실행합니다. 변수를 읽을 때는 지금 스코프의 레코드에서 찾고, 없으면 바깥 스코프로 올라갑니다.
 
 ```js
 function f() {
@@ -35,9 +35,9 @@ console.log(v): 레코드에서 v를 찾음 → undefined
 console.log(l): 레코드에서 l을 찾음 → 초기화 전 → ReferenceError
 ```
 
-두 줄 모두 선언문보다 위에서 읽었지만 엔진은 `v`와 `l`을 이미 알고 있습니다. 블록 `{ }`에 들어갈 때는 새 실행 컨텍스트 없이 Environment Record만 새로 만들고 그 블록의 `let`, `const`, `class`를 등록합니다.
+두 줄 다 선언문보다 위에서 읽었는데도 엔진은 `v`와 `l`을 이미 알고 있습니다. 블록 `{ }`에 들어갈 때는 실행 컨텍스트는 그대로 두고 Environment Record만 새로 만들어서, 그 블록의 `let`, `const`, `class`를 등록합니다.
 
-모든 선언이 등록되지만 **초기화 시점**이 다릅니다.
+선언은 다 등록되지만 초기화되는 시점이 다릅니다.
 
 | 선언           | 등록될 때 값            | 선언 전에 접근하면        |
 | -------------- | ----------------------- | ------------------------- |
@@ -47,22 +47,22 @@ console.log(l): 레코드에서 l을 찾음 → 초기화 전 → ReferenceError
 | `class`        | 초기화 안 됨            | `ReferenceError`          |
 | `import`       | 모듈 연결 단계에서 연결 | 모듈 본문보다 먼저 처리됨 |
 
-함수 표현식은 함수가 아니라 변수 규칙을 따릅니다.
+함수 표현식은 변수에 함수를 넣은 것이라 변수처럼 동작합니다.
 
 ```js
 greet(); // TypeError: greet is not a function
 var greet = function () {};
 ```
 
-`greet`는 `undefined`로 등록돼 있으므로 `ReferenceError`가 아니라 `TypeError`입니다. 에러 종류로 무엇이 등록돼 있었는지 알 수 있습니다.
+`greet`는 `undefined`로 등록돼 있어서 `ReferenceError`가 아니라 `TypeError`가 납니다. 에러 종류를 보면 그때 뭐가 들어 있었는지 알 수 있습니다.
 
 ## Q. `let`, `const`도 호이스팅되나요? TDZ가 무엇인가요?
 
 **답변**
 
-됩니다. 등록은 되지만 초기화되지 않은 상태로 남고, 선언문이 실행돼 초기화되기 전에 접근하면 `ReferenceError`가 납니다. 이 구간이 TDZ(Temporal Dead Zone)입니다.
+됩니다. 등록은 되는데 초기화가 안 된 채로 있다가, 선언문이 실행될 때 초기화됩니다. 그 전에 접근하면 `ReferenceError`가 나고, 이 구간을 TDZ(Temporal Dead Zone)라고 합니다.
 
-호이스팅된다는 증거는 이 코드입니다.
+이 코드를 보면 호이스팅된다는 걸 알 수 있습니다.
 
 ```js
 let x = "outer";
@@ -75,9 +75,9 @@ function show() {
 show();
 ```
 
-안쪽 `x`가 호이스팅되지 않는다면 바깥의 `outer`가 출력됐을 겁니다. 에러 메시지도 `x is not defined`가 아니라 `before initialization`입니다. 엔진이 안쪽 `x`를 이미 알고 있다는 뜻입니다.
+안쪽 `x`가 호이스팅되지 않았다면 바깥 `outer`가 찍혔을 겁니다. 에러 메시지도 `x is not defined`가 아니라 `before initialization`이라서, 엔진이 안쪽 `x`를 이미 알고 있다는 걸 알 수 있습니다.
 
-"Temporal"인 이유는 코드 위치가 아니라 실행 시점이 기준이기 때문입니다.
+이름에 "Temporal"이 붙은 건 코드 위치가 아니라 실행 시점을 기준으로 하기 때문입니다.
 
 ```js
 function read() {
@@ -89,22 +89,22 @@ const value = 1;
 read(); // 1
 ```
 
-`read` 함수 본문은 선언보다 위에 있지만, 호출 시점에 `value`가 초기화돼 있으면 문제없습니다.
+`read` 본문은 선언보다 위에 있지만, 호출할 때 `value`가 이미 초기화돼 있으면 에러가 안 납니다.
 
 ### `const a = 1`은 `null`이나 `undefined`였다가 1이 되나요?
 
 아닙니다. 선언문 줄에서 1이 바로 들어갑니다.
 
-변수 하나는 등록, 초기화, 할당을 거칩니다. 초기화는 처음 값을 넣어 접근할 수 있게 만드는 것이고, 할당은 이미 초기화된 변수에 값을 다시 넣는 것입니다. `var`와 `const`는 이 단계가 일어나는 시점이 다릅니다.
+변수에 일어나는 일을 등록, 초기화, 할당으로 나눠 보면 됩니다. 초기화는 처음 값을 넣어서 쓸 수 있게 만드는 것이고, 할당은 이미 초기화된 변수에 값을 다시 넣는 것입니다. `var`와 `const`는 각 단계가 일어나는 시점이 다릅니다.
 
 | 선언          | 등록        | 초기화                    | 선언문 줄에서 하는 일 |
 | ------------- | ----------- | ------------------------- | --------------------- |
 | `var c = 1`   | 스코프 진입 | 스코프 진입 (`undefined`) | 할당                  |
 | `const a = 1` | 스코프 진입 | 선언문 줄                 | 초기화                |
 
-`const a = 1` 줄에서는 오른쪽 `1`을 먼저 계산하고, 그 값으로 `a`를 초기화합니다. 초기화 전의 `a`에는 `null`도 `undefined`도 들어 있지 않고, "초기화 안 됨" 상태만 있습니다. 따로 할당하는 단계가 없으므로 `const`는 초기값을 빼면 `SyntaxError: Missing initializer in const declaration`입니다. 초기값이 없는 `let b;`는 그 줄에서 `undefined`로 초기화됩니다.
+`const a = 1` 줄에서는 오른쪽 `1`을 먼저 계산하고, 그 값으로 `a`를 초기화합니다. 초기화 전의 `a`에는 `null`도 `undefined`도 없고, 초기화가 안 됐다는 상태만 있습니다. 할당하는 단계가 따로 없어서 `const`는 초기값을 빼면 `SyntaxError: Missing initializer in const declaration`이 납니다. `let b;`처럼 초기값이 없는 `let`은 그 줄에서 `undefined`로 초기화됩니다.
 
-"선언문 줄"은 실행이 그 문장에 도착해 실행하는 순간입니다. 선언문이 코드에 있어도 실행되지 않으면 초기화되지 않습니다.
+여기서 "선언문 줄"은 실행이 그 문장까지 와서 실행하는 순간입니다. 코드에 선언문이 있어도 실행되지 않으면 초기화도 안 됩니다.
 
 ```js
 function g() {
@@ -114,20 +114,20 @@ function g() {
 g();
 ```
 
-`a`는 등록돼 있으므로 에러가 `a is not defined`가 아니라 `before initialization`입니다. 하지만 `const a = 1;`은 한 번도 실행되지 않아 초기화가 일어나지 않습니다.
+`a`는 등록돼 있어서 에러가 `a is not defined`가 아니라 `before initialization`입니다. `const a = 1;`이 한 번도 실행되지 않으니 초기화도 안 됩니다.
 
-`var c = 1` 줄이 하는 일은 `c = 1` 할당과 같습니다. 등록과 초기화는 스코프에 들어갈 때 끝났습니다.
+`var c = 1` 줄은 `c = 1` 할당과 같습니다. 등록과 초기화는 스코프에 들어갈 때 이미 끝났기 때문입니다.
 
-오른쪽을 먼저 계산하므로 같은 모양의 코드도 결과가 갈립니다.
+오른쪽을 먼저 계산하기 때문에 모양이 같은 코드도 결과가 다릅니다.
 
 ```js
 const a = a + 1; // ReferenceError: Cannot access 'a' before initialization
 var c = c + 1; // NaN
 ```
 
-`const`는 오른쪽에서 `a`를 읽는 시점이 초기화 전이고, `var`는 `undefined + 1`을 계산합니다.
+`const`는 오른쪽에서 `a`를 읽을 때 아직 초기화 전이고, `var`는 `undefined + 1`을 계산합니다.
 
-V8은 "초기화 안 됨"을 `the_hole`이라는 내부 값으로 표시합니다. JS 코드로는 꺼낼 수 없는 값입니다. Node 24에서 `--print-bytecode`로 출력하면 이렇습니다.
+V8은 초기화 안 된 상태를 `the_hole`이라는 내부 값으로 표시합니다. JS 코드로는 꺼낼 수 없는 값입니다. Node 24에서 `--print-bytecode`로 바이트코드를 찍어 보면 이렇습니다.
 
 ```js
 function f() {
@@ -143,11 +143,11 @@ const a = 1: LdaSmi [1] → StaCurrentContextSlot [2] (a 자리에 1 저장)
 read에서 a 읽기: LdaImmutableCurrentContextSlot [2] → ThrowReferenceErrorIfHole
 ```
 
-`a` 자리에 값을 넣는 명령은 `the_hole`과 `1`, 두 번뿐입니다. 읽을 때마다 `the_hole`인지 검사하고, 맞으면 `ReferenceError`를 던집니다. 스펙에는 "초기화 안 됨 상태"라고만 적혀 있고, `the_hole`은 V8의 구현 방식입니다.
+`a` 자리에 값을 넣는 건 `the_hole` 한 번, `1` 한 번이 전부입니다. 읽을 때마다 `the_hole`인지 검사해서, 맞으면 `ReferenceError`를 냅니다. 스펙에는 초기화 안 된 상태라고만 적혀 있고, `the_hole`은 V8이 그걸 구현한 방식입니다.
 
 ### `typeof`로 확인하면 안전하지 않나요?
 
-선언되지 않은 변수에는 안전하고 TDZ 변수에는 아닙니다.
+선언 안 된 변수에는 안전하지만 TDZ에 있는 변수에는 아닙니다.
 
 ```js
 typeof notDeclared; // "undefined"
@@ -158,9 +158,9 @@ const later = 1;
 
 ### TDZ는 왜 있나요?
 
-`const`가 가장 큰 이유입니다. `const`가 `var`처럼 `undefined`로 먼저 초기화된다면, 선언 전에는 `undefined`, 선언 후에는 실제 값으로 상수가 두 값을 갖게 됩니다. 그리고 선언 전에 변수를 쓰는 코드는 대부분 버그입니다. `undefined`로 조용히 진행하는 대신 즉시 에러를 내서 버그가 드러나게 합니다.
+`const` 때문입니다. `const`가 `var`처럼 `undefined`로 먼저 초기화되면, 상수인데 선언 전에는 `undefined`, 선언 후에는 실제 값을 갖게 됩니다. 그리고 선언 전에 변수를 쓰는 코드는 대부분 버그입니다. `undefined`로 넘어가지 않고 바로 에러를 내면 버그를 빨리 찾습니다.
 
-기본 매개변수에도 TDZ가 있습니다. 매개변수는 왼쪽부터 초기화됩니다.
+기본 매개변수에도 TDZ가 있습니다. 매개변수는 왼쪽부터 초기화되니까 오른쪽 매개변수를 기본값으로 쓰면 에러가 납니다.
 
 ```js
 function createRange(start = end, end = 10) {}
@@ -169,7 +169,7 @@ createRange(); // ReferenceError: Cannot access 'end' before initialization
 
 ### `const`로 선언한 객체는 바꿀 수 없나요?
 
-바뀝니다. `const`가 막는 건 바인딩의 재할당이지 값의 변경이 아닙니다.
+바뀝니다. `const`가 막는 건 변수에 다른 값을 다시 넣는 것이지, 객체 안을 바꾸는 게 아닙니다.
 
 ```js
 const config = { retry: 3 };
@@ -177,7 +177,7 @@ config.retry = 5; // 가능
 config = {}; // TypeError: Assignment to constant variable.
 ```
 
-값까지 막으려면 `Object.freeze`를 쓰는데, 얕게만 얼립니다. 중첩 객체는 그대로 바뀝니다. TypeScript의 `readonly`, `as const`는 컴파일 타임 검사일 뿐 런타임에는 아무것도 막지 않습니다.
+객체 안까지 막으려면 `Object.freeze`를 쓰는데, 한 단계만 얼립니다. 안쪽 객체는 여전히 바뀝니다. TypeScript의 `readonly`, `as const`는 컴파일할 때만 검사하고, 실행할 때는 아무것도 막지 않습니다.
 
 ### `var`를 쓰지 않는 이유는 무엇인가요?
 
@@ -186,14 +186,14 @@ config = {}; // TypeError: Assignment to constant variable.
 3. 선언 전에 접근하면 `undefined`라서 버그가 늦게 드러납니다.
 4. 전역에서 선언하면 `window` 프로퍼티가 됩니다.
 
-실무 기본값은 `const`이고, 재할당이 필요할 때만 `let`을 씁니다. 읽는 사람이 `const`를 보면 이 이름이 끝까지 같은 값을 가리킨다고 믿고 넘어갈 수 있습니다. ESLint의 `no-var`, `prefer-const`로 강제합니다.
+실무에서는 `const`를 기본으로 쓰고, 값을 다시 넣어야 할 때만 `let`을 씁니다. 코드를 읽을 때 `const`를 보면 이 이름이 끝까지 같은 값이라고 보고 넘어갈 수 있습니다. ESLint `no-var`, `prefer-const`로 강제합니다.
 
 ### `Cannot access 'X' before initialization` 에러를 실무에서 본 적이 있나요?
 
-순환 import에서 자주 납니다. 모듈 A와 B가 서로를 import하면 한쪽이 먼저 평가되는데, 그때 상대 모듈의 `const` export는 아직 TDZ입니다. 배럴 파일(`index.ts`)로 re-export를 모아두면 의도하지 않은 순환이 생기기 쉽습니다.
+순환 import에서 자주 봅니다. 모듈 A와 B가 서로를 import하면 한쪽이 먼저 실행되는데, 그때 상대 모듈의 `const` export는 아직 TDZ입니다. 배럴 파일(`index.ts`)에 re-export를 모아 두면 모르는 사이에 순환이 생기기 쉽습니다.
 
-## 30초 답변
+## 짧게 답하면
 
 모든 선언이 먼저 등록되고, `let`/`const`는 초기화 전까지 접근하면 에러.
 
-이어질 꼬리질문: `typeof`와 TDZ, TDZ가 있는 이유, 순환 import 에러.
+이어서 나올 질문: `typeof`와 TDZ, TDZ가 있는 이유, 순환 import 에러.
