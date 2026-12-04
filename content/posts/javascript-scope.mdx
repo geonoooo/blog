@@ -1,6 +1,6 @@
 ---
 title: "자바스크립트 스코프, 함수 레벨과 블록 레벨은 어떻게 다를까?"
-summary: "스코프가 정의한 위치로 정해지는 이유, 스코프 체인과 섀도잉, var와 let의 스코프 차이, for 문에서 let이 반복마다 새로 생기는 이유, 전역 var가 window에 붙는 이유."
+summary: "스코프가 정의한 위치로 정해지는 이유, 스코프 체인과 섀도잉, var와 let의 스코프 차이, for 문에서 let이 반복마다 새로 생기는 이유, switch 안에서 let이 에러 나는 이유, 전역 변수 충돌을 피하는 방법."
 date: 2026-12-04
 category: "javascript"
 tags: ["javascript", "interview", "scope"]
@@ -129,7 +129,7 @@ function pickEnds(items) {
 }
 ```
 
-반복문 안에서 비동기 콜백을 쓰면 차이가 보입니다.
+### 반복문에서 `setTimeout`으로 `i`를 찍으면 `var`와 `let` 결과가 왜 다른가요?
 
 ```js
 for (var i = 0; i < 3; i++) {
@@ -145,28 +145,49 @@ for (let i = 0; i < 3; i++) {
 
 `var`는 `i`가 하나라서 콜백 세 개가 같은 `i`를 봅니다. 콜백은 반복문이 끝난 뒤에 실행되니까 그때 `i`는 3입니다. `let`은 반복마다 `i`가 새로 생겨서, 콜백마다 자기 반복의 `i`를 봅니다.
 
-### `let`이 반복마다 새로 만들어진다면 `i++`는 이전 값을 어떻게 아나요?
+`i`가 반복마다 새로 생기는데도 `i++`가 이전 값을 아는 건, 엔진이 반복 본문이 끝날 때마다 새 환경을 만들고 직전 `i` 값을 복사한 다음 `i++`를 새 환경에서 실행하기 때문입니다. 스펙에서는 이 동작을 `CreatePerIterationEnvironment`라고 부릅니다.
 
-반복 본문이 끝날 때마다 엔진이 새 환경을 만들고, 직전 `i` 값을 복사한 다음 `i++`를 새 환경에서 실행합니다. 스펙에서는 이 동작을 `CreatePerIterationEnvironment`라고 부릅니다. 그래서 `i`는 반복마다 다른 변수지만 값은 이어집니다.
+`for...of`에는 `const`를 쓸 수 있습니다. 반복마다 변수를 새로 선언하고 값을 넣기만 해서 재할당이 없습니다. 일반 `for` 문은 `i++`가 재할당이라 `const`를 못 씁니다.
 
-일반 `for` 문에는 `const`를 못 씁니다. `i++`가 재할당이라서 그렇습니다. `for...of`에는 쓸 수 있습니다. 반복마다 변수를 새로 선언하고 값을 넣기만 하고, 재할당은 하지 않기 때문입니다.
+### `switch` 문 안에서 `let`을 선언하면 왜 에러가 나나요?
 
-### `var`로 같은 결과를 내려면 어떻게 하나요?
-
-반복마다 함수를 호출해서 함수 스코프를 새로 만듭니다. `let`이 없던 때 쓰던 방법입니다.
+`switch`는 `case`가 여러 개여도 중괄호 블록이 하나입니다. 그래서 `case`마다 같은 이름으로 `let`을 쓰면 같은 블록에 두 번 선언한 게 됩니다.
 
 ```js
-for (var i = 0; i < 3; i++) {
-  (function (index) {
-    setTimeout(() => console.log(index));
-  })(i);
+function label(kind) {
+  switch (kind) {
+    case "a":
+      let text = "A";
+      return text;
+    case "b":
+      let text = "B"; // SyntaxError: Identifier 'text' has already been declared
+      return text;
+  }
 }
-// 0, 1, 2
 ```
 
-### 전역에서 `var`와 `let`으로 선언하면 차이가 있나요?
+두 번째 `let`을 지우고 `text = "B"`로 바꾸면 이번에는 `label("b")`에서 `ReferenceError: Cannot access 'text' before initialization`이 납니다. `text`는 블록에 들어갈 때 등록되지만, 초기화하는 `let text = "A"`는 `case "a"`로 들어와야 실행됩니다.
 
-일반 `<script>`에서는 있습니다.
+`case`마다 중괄호로 감싸면 `case`마다 블록이 따로 생겨서 둘 다 해결됩니다. ESLint `no-case-declarations`가 감싸지 않은 선언을 잡습니다.
+
+```js
+function label(kind) {
+  switch (kind) {
+    case "a": {
+      const text = "A";
+      return text;
+    }
+    case "b": {
+      const text = "B";
+      return text;
+    }
+  }
+}
+```
+
+### 전역 변수 충돌은 어떻게 피하나요?
+
+일반 `<script>`에서 최상위에 `var`로 선언하면 `window`의 프로퍼티가 됩니다.
 
 ```js
 var legacy = 1;
@@ -176,12 +197,23 @@ window.legacy; // 1
 window.modern; // undefined
 ```
 
-전역 Environment Record는 두 부분으로 나뉩니다. `var`와 함수 선언은 `window` 쪽에 들어가서 `window`의 프로퍼티가 됩니다. `let`, `const`, `class`는 다른 쪽에 들어가서 `window`에는 안 붙습니다. 그래도 전역 스코프는 같아서, 같은 페이지의 다른 `<script>`에서 `modern`을 쓸 수 있습니다.
+전역 Environment Record는 두 부분으로 나뉩니다. `var`와 함수 선언은 `window` 쪽에 들어가고, `let`, `const`, `class`는 다른 쪽에 들어가서 `window`에는 안 붙습니다. 그래도 전역 스코프는 같아서, 같은 페이지의 다른 `<script>`에서 `modern`을 쓸 수 있습니다. 다른 스크립트가 `let modern`을 또 선언하면 `SyntaxError: Identifier 'modern' has already been declared`가 납니다. `let`으로 바꿔도 이름이 겹치는 문제는 그대로입니다.
 
-ES 모듈에서는 최상위 선언이 모듈 스코프에 들어가서 `var`든 `let`이든 전역 변수가 되지 않습니다. 번들러로 모듈을 쓰는 프로젝트에서 전역 변수가 겹칠 일이 거의 없는 게 이것 때문입니다.
+예전에는 스크립트 전체를 즉시 실행하는 함수(IIFE)로 감싸서 변수를 함수 스코프 안에 두었습니다. 밖에서 써야 하는 것만 `window`에 붙였습니다.
+
+```js
+(function () {
+  var count = 0; // 이 함수 안에서만 보임
+  window.increment = () => ++count;
+})();
+```
+
+`let`이 없던 때는 반복문 안에서도 이 방법으로 반복마다 함수 스코프를 만들었습니다.
+
+지금은 ES 모듈을 씁니다. 모듈은 파일마다 모듈 스코프가 따로 있어서, 최상위에 `var`나 `let`으로 선언해도 전역 변수가 되지 않습니다. 다른 파일에서 쓰려면 `export`와 `import`로 주고받아야 합니다. 번들러로 모듈을 쓰는 프로젝트에서 전역 변수가 겹칠 일이 거의 없는 게 이것 때문입니다.
 
 ## 30초 답변
 
 렉시컬 스코프. 함수를 정의한 위치로 바깥 스코프가 정해진다.
 
-이어질 꼬리질문: 스코프 체인과 섀도잉, `for` + `let`, 전역 `let`과 `window`.
+이어질 꼬리질문: 스코프 체인과 섀도잉, `for` + `let`, `switch` 안의 `let`, 전역 변수 충돌.
