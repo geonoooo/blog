@@ -110,7 +110,7 @@ let x = 1;
 
 `var x`는 블록이 아니라 바깥 스코프에 등록되는데, 거기에 이미 `let x`가 있어서 같은 이름을 두 번 선언한 게 됩니다. 블록 안에서 `let x`로 쓰면 블록 레코드에 생기니까 섀도잉이 됩니다.
 
-실무에서는 ESLint `no-shadow`로 막습니다. 콜백 매개변수 이름이 바깥 변수와 같으면, 바깥 값을 쓰려고 한 코드가 매개변수를 읽습니다.
+실무에서는 ESLint `no-shadow`로 막습니다. 콜백 매개변수 이름이 바깥 변수와 같으면, 바깥 값을 쓰려던 코드가 매개변수를 읽습니다.
 
 ## Q. 함수 레벨 스코프와 블록 레벨 스코프는 어떻게 다른가요?
 
@@ -145,7 +145,7 @@ for (let i = 0; i < 3; i++) {
 
 `var`는 `i`가 하나라서 콜백 세 개가 같은 `i`를 봅니다. 콜백은 반복문이 끝난 뒤에 실행되니까 그때 `i`는 3입니다. `let`은 반복마다 `i`가 새로 생겨서, 콜백마다 자기 반복의 `i`를 봅니다.
 
-`i`가 반복마다 새로 생기는데도 `i++`가 이전 값을 아는 건, 엔진이 반복 본문이 끝날 때마다 새 환경을 만들고 직전 `i` 값을 복사한 다음 `i++`를 새 환경에서 실행하기 때문입니다. 스펙에서는 이 동작을 `CreatePerIterationEnvironment`라고 부릅니다.
+`i`가 반복마다 새로 생기는데도 `i++`가 이전 값을 아는 건, 엔진이 반복 본문이 끝날 때마다 새 레코드를 만들고 직전 `i` 값을 복사한 다음 `i++`를 새 레코드에서 실행하기 때문입니다. 스펙에서는 이 동작을 `CreatePerIterationEnvironment`라고 부릅니다.
 
 `for...of`에는 `const`를 쓸 수 있습니다. 반복마다 변수를 새로 선언하고 값을 넣기만 해서 재할당이 없습니다. 일반 `for` 문은 `i++`가 재할당이라 `const`를 못 씁니다.
 
@@ -197,9 +197,9 @@ window.legacy; // 1
 window.modern; // undefined
 ```
 
-전역 Environment Record는 두 부분으로 나뉩니다. `var`와 함수 선언은 `window` 쪽에 들어가고, `let`, `const`, `class`는 다른 쪽에 들어가서 `window`에는 안 붙습니다. 그래도 전역 스코프는 같아서, 같은 페이지의 다른 `<script>`에서 `modern`을 쓸 수 있습니다. 다른 스크립트가 `let modern`을 또 선언하면 `SyntaxError: Identifier 'modern' has already been declared`가 납니다. `let`으로 바꿔도 이름이 겹치는 문제는 그대로입니다.
+전역 Environment Record는 두 부분으로 나뉩니다. `var`와 함수 선언은 `window` 쪽에 들어가고, `let`, `const`, `class`는 다른 쪽에 들어가서 `window`에는 안 붙습니다. 그래도 전역 스코프는 같아서, 같은 페이지의 다른 `<script>`에서 `modern`을 쓸 수 있습니다. 다른 스크립트에서 `let modern`을 또 선언하면 `SyntaxError: Identifier 'modern' has already been declared`가 납니다. `let`으로 바꿔도 이름이 겹치는 문제는 그대로입니다.
 
-예전에는 스크립트 전체를 즉시 실행하는 함수(IIFE)로 감싸서 변수를 함수 스코프 안에 두었습니다. 밖에서 써야 하는 것만 `window`에 붙였습니다.
+예전에는 스크립트 전체를 즉시 실행 함수(IIFE)로 감싸서 변수를 함수 스코프 안에 뒀습니다. 밖에서 써야 하는 것만 `window`에 붙였습니다.
 
 ```js
 (function () {
